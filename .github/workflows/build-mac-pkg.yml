@@ -1,0 +1,50 @@
+name: Build Pokeguessr PKG
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-pkg:
+    runs-on: macos-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Compilar trabalho.py para Pokeguessr.app
+        run: |
+          # --add-data inclui o pokedex.txt na raiz do pacote compilado
+          pyinstaller --noconfirm --windowed \
+                      --name "Pokeguessr" \
+                      --add-data "pokedex.txt:." \
+                      trabalho.py
+
+      - name: Gerar instalador Pokeguessr.pkg
+        run: |
+          mkdir -p pkg_root
+          cp -R dist/Pokeguessr.app pkg_root/
+          
+          pkgbuild --root pkg_root \
+                   --identifier "com.pokeguessr.app" \
+                   --version "1.0.0" \
+                   --install-location "/Applications" \
+                   Pokeguessr.pkg
+
+      - name: Disponibilizar .pkg nos Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pokeguessr-macOS-Installer
+          path: Pokeguessr.pkg
